@@ -41,6 +41,12 @@ const overlayScore = document.getElementById('overlay-score');
 const restartBtn = document.getElementById('restart-btn');
 const themeBtn = document.getElementById('theme-toggle');
 const themeBtnText = document.getElementById('theme-toggle-text');
+const pauseOverlay = document.getElementById('pause-overlay');
+const resumeBtn = document.getElementById('resume-btn');
+const pauseRestartBtn = document.getElementById('pause-restart-btn');
+const controlsBtn = document.getElementById('controls-btn');
+const pauseControls = document.getElementById('pause-controls');
+const startLevelSelect = document.getElementById('start-level');
 
 const GRID_COLORS = { dark: '#22222e', light: '#e1e3ee' };
 const THEME_KEY = 'tetris-theme';
@@ -112,8 +118,8 @@ function clearLines() {
   if (cleared) {
     lines += cleared;
     score += (LINE_SCORES[cleared] || 0) * level;
-    level = Math.floor(lines / 10) + 1;
-    dropInterval = Math.max(100, 1000 - (level - 1) * 90);
+    level = Math.max(gameStartLevel, Math.floor(lines / 10) + 1);
+    dropInterval = dropIntervalFor(level);
     updateHUD();
   }
 }
@@ -255,13 +261,12 @@ function togglePause() {
   if (gameOver) return;
   paused = !paused;
   if (!paused) {
+    closePauseMenu();
     lastTime = performance.now();
     loop(lastTime);
   } else {
     cancelAnimationFrame(animId);
-    overlayTitle.textContent = 'PAUSA';
-    overlayScore.textContent = '';
-    overlay.classList.remove('hidden');
+    openPauseMenu();
   }
 }
 
@@ -287,24 +292,100 @@ function init() {
   board = createBoard();
   score = 0;
   lines = 0;
-  level = 1;
+  gameStartLevel = startLevel;
+  level = gameStartLevel;
   paused = false;
   gameOver = false;
-  dropInterval = 1000;
+  dropInterval = dropIntervalFor(level);
   dropAccum = 0;
   lastTime = performance.now();
   next = randomPiece();
   spawn();
   updateHUD();
   overlay.classList.add('hidden');
+  closePauseMenu();
   cancelAnimationFrame(animId);
   animId = requestAnimationFrame(loop);
 }
 
+// ---- Menú de pausa ----
+const START_LEVEL_KEY = 'tetris-start-level';
+const MAX_START_LEVEL = 10;
+const RESUME_INPUT_DELAY = 150; // ms sin teclas de juego al cerrar el menú
+
+let startLevel = 1;      // preferencia para la próxima partida
+let gameStartLevel = 1;  // nivel inicial de la partida en curso
+let inputBlockedUntil = 0;
+const freshKeys = new Set(); // teclas pulsadas (sin repetición) desde que se cerró el menú
+
+function dropIntervalFor(lvl) {
+  return Math.max(100, 1000 - (lvl - 1) * 90);
+}
+
+function parseStartLevel(value) {
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 1 && n <= MAX_START_LEVEL ? n : 1;
+}
+
+function openPauseMenu() {
+  pauseControls.hidden = true;
+  controlsBtn.setAttribute('aria-expanded', 'false');
+  pauseOverlay.classList.remove('hidden');
+}
+
+function closePauseMenu() {
+  // sin foco residual: Space/Enter no deben activar un control oculto
+  if (pauseOverlay.contains(document.activeElement)) document.activeElement.blur();
+  pauseOverlay.classList.add('hidden');
+  inputBlockedUntil = performance.now() + RESUME_INPUT_DELAY;
+  freshKeys.clear();
+}
+
+// descarta pulsaciones accidentales y teclas mantenidas desde antes de reanudar
+function acceptsGameInput(e) {
+  if (performance.now() < inputBlockedUntil) return false;
+  if (!e.repeat) freshKeys.add(e.code);
+  return freshKeys.has(e.code);
+}
+
+for (let n = 1; n <= MAX_START_LEVEL; n++) startLevelSelect.add(new Option(n, n));
+try { startLevel = parseStartLevel(localStorage.getItem(START_LEVEL_KEY)); } catch (e) { /* ignorar */ }
+startLevelSelect.value = startLevel;
+
+// misma lista que el panel lateral, para no duplicarla
+pauseControls.innerHTML = document.querySelector('.controls ul').outerHTML;
+
+resumeBtn.addEventListener('click', () => {
+  resumeBtn.blur();
+  togglePause();
+});
+pauseRestartBtn.addEventListener('click', () => {
+  pauseRestartBtn.blur();
+  init();
+});
+controlsBtn.addEventListener('click', () => {
+  pauseControls.hidden = !pauseControls.hidden;
+  controlsBtn.setAttribute('aria-expanded', String(!pauseControls.hidden));
+  controlsBtn.blur();
+});
+// blur solo con ratón: con teclado, cada flecha dispara 'change' y perdería el foco
+let selectUsedByPointer = false;
+startLevelSelect.addEventListener('pointerdown', () => { selectUsedByPointer = true; });
+startLevelSelect.addEventListener('keydown', () => { selectUsedByPointer = false; });
+startLevelSelect.addEventListener('change', () => {
+  startLevel = parseStartLevel(startLevelSelect.value);
+  try { localStorage.setItem(START_LEVEL_KEY, startLevel); } catch (e) { /* almacenamiento no disponible */ }
+  if (selectUsedByPointer) startLevelSelect.blur();
+});
+
 document.addEventListener('keydown', e => {
-  if (e.code === 'KeyP') { togglePause(); return; }
+  if (e.code === 'KeyP' || e.code === 'Escape') { if (!e.repeat) togglePause(); return; }
   if (e.code === 'KeyT') { toggleTheme(); return; }
   if (paused || gameOver) return;
+  if (!acceptsGameInput(e)) {
+    if (e.code === 'Space') e.preventDefault();
+    return;
+  }
   switch (e.code) {
     case 'ArrowLeft':
       if (!collide(current.shape, current.x - 1, current.y)) current.x--;
