@@ -17,6 +17,7 @@ Implementación del clásico **Tetris** en JavaScript vanilla, usando HTML5 Canv
     - [Opción 1: abrir el archivo directamente](#opción-1-abrir-el-archivo-directamente)
     - [Opción 2: servidor local (recomendado)](#opción-2-servidor-local-recomendado)
   - [Controles](#controles)
+  - [Récords](#récords)
   - [Cómo funciona](#cómo-funciona)
     - [1. `index.html`](#1-indexhtml)
     - [2. `style.css`](#2-stylecss)
@@ -42,6 +43,7 @@ Es una versión jugable del Tetris clásico con todas las mecánicas que esperar
 - **Sistema de puntuación** clásico de Tetris (100 / 300 / 500 / 800 multiplicado por nivel).
 - **Niveles** que aumentan cada 10 líneas y aceleran la caída.
 - **Pausa** y **Game Over** con opción de reinicio.
+- **Pantalla de inicio** y **tabla de récords** local (top 5).
 
 ---
 
@@ -89,6 +91,19 @@ Después abre `http://localhost:8000` en el navegador.
 
 ---
 
+## Récords
+
+El juego arranca en una pantalla de inicio con la tabla de récords; la partida empieza al pulsar **Jugar**.
+
+- Se guardan las **5 mejores puntuaciones** (nombre, puntos, líneas, nivel y fecha).
+- Si al terminar la partida la puntuación entra en el top, se resalta su fila y se pide un nombre (máximo 12 caracteres); `Enter` o **Guardar** lo registran. Si reinicias sin guardar, la puntuación no se añade al top.
+- También se muestran el **mejor combo** (piezas consecutivas que limpian líneas) y las **líneas máximas** en una partida.
+- **Borrar récords** elimina todo, previa confirmación.
+
+Todo se almacena en `localStorage` (clave `tetris-records`), solo en tu navegador.
+
+---
+
 ## Cómo funciona
 
 El juego se compone de tres archivos que cooperan:
@@ -99,7 +114,7 @@ Define la estructura visual:
 
 - Un `<canvas id="board">` de **300 × 600** píxeles donde se renderiza el tablero.
 - Un panel lateral con `SCORE`, `LINES`, `LEVEL`, vista de la siguiente pieza y la lista de controles.
-- Un overlay para los estados **PAUSA** y **GAME OVER**.
+- Un overlay para los estados **PAUSA** y **GAME OVER**, y otro para la pantalla de inicio.
 
 ### 2. `style.css`
 
@@ -122,6 +137,8 @@ Contiene toda la lógica del juego. A grandes rasgos:
 ### Flujo del juego
 
 ```
+showStartScreen()                   → récords + botón Jugar
+        ↓
 init()
   ├─ createBoard()                  → matriz vacía
   ├─ next = randomPiece()
