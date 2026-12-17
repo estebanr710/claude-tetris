@@ -284,6 +284,12 @@ function drawBlock(context, x, y, colorIndex, size, alpha) {
   context.globalAlpha = 1;
 }
 
+function drawShape(context, shape, ox, oy, size, alpha) {
+  for (let r = 0; r < shape.length; r++)
+    for (let c = 0; c < shape[r].length; c++)
+      drawBlock(context, ox + c, oy + r, shape[r][c], size, alpha);
+}
+
 function drawGrid() {
   ctx.strokeStyle = SKINS[skin].grid[theme];
   ctx.lineWidth = 0.5;
@@ -311,16 +317,10 @@ function draw() {
       drawBlock(ctx, c, r, board[r][c], BLOCK);
 
   // ghost
-  const gy = ghostY();
-  for (let r = 0; r < current.shape.length; r++)
-    for (let c = 0; c < current.shape[r].length; c++)
-      if (current.shape[r][c])
-        drawBlock(ctx, current.x + c, gy + r, current.shape[r][c], BLOCK, 0.2);
+  drawShape(ctx, current.shape, current.x, ghostY(), BLOCK, 0.2);
 
   // current piece
-  for (let r = 0; r < current.shape.length; r++)
-    for (let c = 0; c < current.shape[r].length; c++)
-      drawBlock(ctx, current.x + c, current.y + r, current.shape[r][c], BLOCK);
+  drawShape(ctx, current.shape, current.x, current.y, BLOCK);
 }
 
 function drawNext() {
@@ -329,9 +329,7 @@ function drawNext() {
   const shape = next.shape;
   const offX = Math.floor((4 - shape[0].length) / 2);
   const offY = Math.floor((4 - shape.length) / 2);
-  for (let r = 0; r < shape.length; r++)
-    for (let c = 0; c < shape[r].length; c++)
-      drawBlock(nextCtx, offX + c, offY + r, shape[r][c], NB);
+  drawShape(nextCtx, shape, offX, offY, NB);
 }
 
 function setTheme(t, persist = true) {
