@@ -181,14 +181,18 @@ function hardDrop() {
   lockPiece();
 }
 
-function softDrop() {
-  if (!collide(current.shape, current.x, current.y + 1)) {
-    current.y++;
-    score += 1;
-    updateHUD();
-  } else {
+// baja la pieza una fila o la fija si no puede; points = puntos por fila
+function stepDown(points = 0) {
+  if (collide(current.shape, current.x, current.y + 1)) {
     lockPiece();
+    return;
   }
+  current.y++;
+  score += points;
+}
+
+function softDrop() {
+  stepDown(1);
 }
 
 function lockPiece() {
@@ -545,11 +549,7 @@ function loop(ts) {
   dropAccum += dt;
   if (dropAccum >= dropInterval) {
     dropAccum = 0;
-    if (!collide(current.shape, current.x, current.y + 1)) {
-      current.y++;
-    } else {
-      lockPiece();
-    }
+    stepDown();
   }
   draw();
   if (gameOver) return;
