@@ -202,6 +202,10 @@ function stepDown(points = 0) {
   score += points;
 }
 
+function move(dx) {
+  if (!collide(current.shape, current.x + dx, current.y)) current.x += dx;
+}
+
 function softDrop() {
   stepDown(1);
 }
@@ -601,10 +605,10 @@ document.addEventListener('keydown', e => {
   }
   switch (e.code) {
     case 'ArrowLeft':
-      if (!collide(current.shape, current.x - 1, current.y)) current.x--;
+      move(-1);
       break;
     case 'ArrowRight':
-      if (!collide(current.shape, current.x + 1, current.y)) current.x++;
+      move(1);
       break;
     case 'ArrowDown':
       softDrop();
