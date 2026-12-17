@@ -43,6 +43,17 @@ const nameForm = document.getElementById('name-form');
 const nameInput = document.getElementById('player-name');
 const resetBtns = document.querySelectorAll('.reset-records-btn');
 
+// localStorage puede fallar (modo privado, sin permiso): se ignora el error
+function storageGet(key) {
+  try { return localStorage.getItem(key); } catch (e) { return null; }
+}
+function storageSet(key, value) {
+  try { localStorage.setItem(key, value); } catch (e) { /* almacenamiento no disponible */ }
+}
+function storageRemove(key) {
+  try { localStorage.removeItem(key); } catch (e) { /* almacenamiento no disponible */ }
+}
+
 const THEME_KEY = 'tetris-theme';
 let theme = 'dark';
 const START_LEVEL_KEY = 'tetris-start-level';
@@ -337,9 +348,7 @@ function setTheme(t, persist = true) {
   document.documentElement.dataset.theme = theme;
   themeBtnText.textContent = theme === 'light' ? 'Modo oscuro' : 'Modo claro';
   themeBtn.setAttribute('aria-pressed', String(theme === 'light'));
-  if (persist) {
-    try { localStorage.setItem(THEME_KEY, theme); } catch (e) { /* almacenamiento no disponible */ }
-  }
+  if (persist) storageSet(THEME_KEY, theme);
   redraw();
 }
 
@@ -355,9 +364,7 @@ function setSkin(name, persist = true) {
   skin = Object.hasOwn(SKINS, name) ? name : 'retro';
   document.documentElement.dataset.skin = skin;
   skinSelect.value = skin;
-  if (persist) {
-    try { localStorage.setItem(SKIN_KEY, skin); } catch (e) { /* almacenamiento no disponible */ }
-  }
+  if (persist) storageSet(SKIN_KEY, skin);
   redraw();
 }
 
@@ -376,7 +383,7 @@ function toCount(v) {
 
 function loadRecords() {
   let data = null;
-  try { data = JSON.parse(localStorage.getItem(RECORDS_KEY)); } catch (e) { /* dato corrupto o sin acceso */ }
+  try { data = JSON.parse(storageGet(RECORDS_KEY)); } catch (e) { /* dato corrupto */ }
   const top = (Array.isArray(data?.top) ? data.top : [])
     .filter(r => r && typeof r.name === 'string' && toCount(r.score))
     .map(r => ({ name: r.name.slice(0, MAX_NAME), score: toCount(r.score), lines: toCount(r.lines) }))
@@ -386,7 +393,7 @@ function loadRecords() {
 }
 
 function saveRecords() {
-  try { localStorage.setItem(RECORDS_KEY, JSON.stringify(records)); } catch (e) { /* almacenamiento no disponible */ }
+  storageSet(RECORDS_KEY, JSON.stringify(records));
 }
 
 function qualifies(points) {
@@ -440,7 +447,7 @@ function showNameForm(show) {
 function submitRecord() {
   if (!pendingEntry) return;
   const name = nameInput.value.trim().slice(0, MAX_NAME) || 'Anónimo';
-  try { localStorage.setItem(NAME_KEY, name); } catch (e) { /* ignorar */ }
+  storageSet(NAME_KEY, name);
   const index = addRecord({ ...pendingEntry, name });
   pendingEntry = null;
   showNameForm(false);
@@ -449,7 +456,7 @@ function submitRecord() {
 
 function resetRecords() {
   if (!confirm('¿Borrar todos los records?')) return;
-  try { localStorage.removeItem(RECORDS_KEY); } catch (e) { /* ignorar */ }
+  storageRemove(RECORDS_KEY);
   records = { top: [], bestCombo: 0, bestLines: 0 };
   renderRecords(startRecordsEl);
   renderRecords(overlayRecordsEl);
@@ -472,7 +479,7 @@ function endGame() {
   renderRecords(overlayRecordsEl);
   overlay.classList.remove('hidden');
   if (pendingEntry) {
-    try { nameInput.value = localStorage.getItem(NAME_KEY) || ''; } catch (e) { /* ignorar */ }
+    nameInput.value = storageGet(NAME_KEY) || '';
     // en el siguiente tick: evita que la tecla que terminó la partida escriba en el campo
     setTimeout(() => nameInput.select(), 0);
   }
@@ -505,9 +512,7 @@ function closePauseMenu() {
 function setStartLevel(n, persist = true) {
   startLevel = Math.min(MAX_START_LEVEL, Math.max(1, Math.trunc(n) || 1));
   startLevelEl.textContent = startLevel;
-  if (persist) {
-    try { localStorage.setItem(START_LEVEL_KEY, startLevel); } catch (e) { /* almacenamiento no disponible */ }
-  }
+  if (persist) storageSet(START_LEVEL_KEY, startLevel);
 }
 
 function moveMenuFocus(step) {
@@ -658,17 +663,9 @@ skinSelect.addEventListener('change', () => {
   skinSelect.blur(); // evita que flechas/Space cambien la selección
 });
 
-let savedSkin = null;
-try { savedSkin = localStorage.getItem(SKIN_KEY); } catch (e) { /* ignorar */ }
-setSkin(savedSkin, false);
-
-let savedTheme = null;
-try { savedTheme = localStorage.getItem(THEME_KEY); } catch (e) { /* ignorar */ }
-setTheme(savedTheme === 'light' ? 'light' : 'dark', false);
-
-let savedLevel = null;
-try { savedLevel = localStorage.getItem(START_LEVEL_KEY); } catch (e) { /* ignorar */ }
-setStartLevel(Number(savedLevel), false);
+setSkin(storageGet(SKIN_KEY), false);
+setTheme(storageGet(THEME_KEY) === 'light' ? 'light' : 'dark', false);
+setStartLevel(Number(storageGet(START_LEVEL_KEY)), false);
 
 records = loadRecords();
 renderRecords(startRecordsEl);
